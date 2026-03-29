@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="author" content="Скачков Іван">
+    <title>Лабораторна 8: Клієнт-Сервер</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; background-color: #f4f4f9; }
+        .container { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); max-width: 600px; margin: auto; }
+        button { padding: 10px 15px; margin: 5px; cursor: pointer; border: none; border-radius: 4px; background-color: #007bff; color: white; font-weight: bold; }
+        button:hover { background-color: #0056b3; }
+        input { padding: 8px; width: 100px; margin-right: 10px; }
+        #log { margin-top: 20px; padding: 10px; background: #e9ecef; border-radius: 4px; white-space: pre-wrap; font-family: monospace; }
+        .warning { color: red; font-size: 0.9em; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Множення матриць (Клієнт-Сервер)</h2>
+    <label>Розмір матриці N: </label>
+    <input type="number" id="matrixSize" value="300" step="100">
+    <br><br>
+
+    <button onclick="runVariant1()">Варіант 1: Дані на сервері (GET)</button>
+    <button onclick="runVariant2()">Варіант 2: Дані від клієнта (POST)</button>
+
+    <div class="warning">
+        Увага: для Варіанта 2 не треба ставити велике N, інакше браузер може зависнути під час генерації та відправки величезного JSON файлу
+    </div>
+
+    <h3>Результати:</h3>
+    <div id="log">Очікування запуску...</div>
+</div>
+
+<script>
+    const logDiv = document.getElementById('log');
+
+    function log(msg) {
+        logDiv.innerHTML += msg + "\n";
+    }
+
+    async function runVariant1() {
+        const n = document.getElementById('matrixSize').value;
+        log(`\n[Варіант 1] Відправка запиту N=${n}...`);
+
+        const startTime = performance.now();
+        try {
+            const response = await fetch(`http://localhost:8080/api/server-multiply?n=${n}`);
+            const text = await response.text();
+            const endTime = performance.now();
+
+            log(`Відповідь: ${text}`);
+            log(`-> Загальний час (від кліка до відповіді): ${Math.round(endTime - startTime)} мс`);
+        } catch (e) {
+            log(`Помилка: Переконайтеся, що Spring Boot сервер запущено!`);
+        }
+    }
+
+    async function runVariant2() {
+        const n = document.getElementById('matrixSize').value;
+        log(`\n[Варіант 2] Генерація матриць ${n}x${n} у браузері...`);
+
+        const startGen = performance.now();
+        let a = Array(parseInt(n)).fill().map(() => Array(parseInt(n)).fill(1.5));
+        let b = Array(parseInt(n)).fill().map(() => Array(parseInt(n)).fill(2.0));
+        const endGen = performance.now();
+
+        log(`Матриці згенеровано за ${Math.round(endGen - startGen)} мс. Відправка на сервер...`);
+
+        const startSend = performance.now();
+        try {
+            const response = await fetch(`http://localhost:8080/api/client-multiply`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                //це найвужче місце бо тут перетворюються гігабайти оперативної пам'яті в текст.
+                body: JSON.stringify({ a: a, b: b })
+            });
+            const text = await response.text();
+            const endSend = performance.now();
+
+            log(`Відповідь: ${text}`);
+            log(`-> Загальний час відправки по мережі та отримання: ${Math.round(endSend - startSend)} мс`);
+        } catch (e) {
+            log(`Помилка: ${e.message}`);
+        }
+    }
+</script>
+
+</body>
+</html>
